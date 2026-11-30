@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyForge AI — Student Study Utility</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="protocolWarning" class="alert alert-error hidden" role="alert">
+      <div class="alert-title">Start the Python server first</div>
+      <p class="alert-body">
+        You opened this HTML file directly (<code>file://</code>). Run <code>python app.py</code> in the project folder and open <code>http://127.0.0.1:8000</code> in your browser so API requests work.
+      </p>
+    </div>
+    <!-- Top Navigation / Brand Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">SF</div>
+        <div>
+          <h1 class="brand-title">StudyForge AI</h1>
+          <p class="brand-subtitle">Structured AI Study Assistant &bull; Notes, Quizzes, Answers &amp; Explanations</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="keyStatusPill" class="status-pill status-pill--warn">
+          <span class="status-dot"></span>
+          <span id="keyStatusText">API Key Needed</span>
+        </div>
+        <button id="toggleApiPanelBtn" class="btn btn-secondary btn-sm" type="button" aria-expanded="true">
+          API Settings
+        </button>
+        <button id="toggleHistoryBtn" class="btn btn-secondary btn-sm" type="button" aria-expanded="false">
+          History (<span id="historyCount">0</span>)
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible API & Model Configuration Bar -->
+    <section id="apiPanel" class="card api-panel" aria-label="API Configuration">
+      <div class="api-panel-header">
+        <div>
+          <h2 class="section-heading">Google Gemini Model &amp; API Key</h2>
+          <p class="muted-text">
+            Uses your <code>GEMINI_API_KEY</code> from <code>.env</code> automatically, or paste a key below to override.
+          </p>
+        </div>
+        <div class="api-remember-wrap">
+          <label class="checkbox-label" title="Automatically switch to a fast Gemini Flash model if the chosen model is busy or timed out">
+            <input id="autoFallbackCheckbox" type="checkbox" checked />
+            <span>Auto-fallback if busy</span>
+          </label>
+          <label class="checkbox-label" title="Save key in browser localStorage across restarts">
+            <input id="rememberKeyCheckbox" type="checkbox" />
+            <span>Remember key in browser</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="api-grid">
+        <div class="field field-key">
+          <label for="apiKeyInput">Gemini API Key</label>
+          <div class="input-with-action">
+            <input
+              id="apiKeyInput"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Paste your Gemini API key (or set GEMINI_API_KEY in .env)..."
+            />
+            <button id="toggleKeyVisibilityBtn" class="btn btn-ghost btn-xs" type="button">Show</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="modelSelect">Gemini Model (Full List)</label>
+          <select id="modelSelect"></select>
+        </div>
+
+        <div class="field field-actions">
+          <label>&nbsp;</label>
+          <button id="verifyModelsBtn" class="btn btn-secondary" type="button">
+            Verify &amp; Load Models
+          </button>
+        </div>
+      </div>
+
+      <div id="extraModelRow" class="api-extra-row hidden">
+        <div id="customModelField" class="field hidden">
+          <label for="customModelInput">Custom Gemini Model ID</label>
+          <input
+            id="customModelInput"
+            type="text"
+            spellcheck="false"
+            placeholder="e.g. gemini-3.5-flash-lite or gemini-4-hydrogen"
+          />
+        </div>
+      </div>
+
+      <div id="apiFeedback" class="inline-notice hidden" role="status"></div>
+    </section>
+
+    <!-- Main Two-Column Student Workspace -->
+    <main class="workspace">
+      <!-- Left Pane: Utility Modes & Input -->
+      <section class="card input-pane" aria-label="Study Input">
+        <div class="mode-tabs" role="tablist" aria-label="Study Utility Modes">
+          <button class="mode-tab active" type="button" role="tab" data-mode="summarize" aria-selected="true">
+            <span class="mode-title">Summarize Notes</span>
+            <span class="mode-desc">Turn raw notes into study sheets</span>
+          </button>
+          <button class="mode-tab" type="button" role="tab" data-mode="quiz" aria-selected="false">
+            <span class="mode-title">Quiz Generator</span>
+            <span class="mode-desc">Interactive practice questions</span>
+          </button>
+          <button class="mode-tab" type="button" role="tab" data-mode="improve" aria-selected="false">
+            <span class="mode-title">Answer Improver</span>
+            <span class="mode-desc">Upgrade weak draft answers</span>
+          </button>
+          <button class="mode-tab" type="button" role="tab" data-mode="explain" aria-selected="false">
+            <span class="mode-title">Concept Explainer</span>
+            <span class="mode-desc">Analogies &amp; worked examples</span>
+          </button>
+        </div>
+
+        <!-- Dynamic Mode Options -->
+        <div id="modeOptionsBar" class="options-bar"></div>
+
+        <!-- Optional Assignment Question Field (shown in Answer Improver mode) -->
+        <div id="questionContextWrap" class="field hidden">
+          <label for="questionContextInput">Assignment / Exam Question <span class="muted-tag">(optional)</span></label>
+          <input
+            id="questionContextInput"
+            type="text"
+            maxlength="4000"
+            placeholder="e.g. Why did the Bretton Woods system collapse in the early 1970s?"
+          />
+        </div>
+
+        <!-- Main Textarea -->
+        <div class="field input-main-field">
+          <div class="input-label-row">
+            <label id="contentLabel" for="contentInput">Study Notes</label>
+            <div class="input-tools">
+              <button id="loadSampleBtn" class="btn btn-ghost btn-xs" type="button">Load Sample</button>
+              <button id="clearInputBtn" class="btn btn-ghost btn-xs" type="button">Clear</button>
+            </div>
+          </div>
+          <textarea
+            id="contentInput"
+            rows="12"
+            maxlength="40000"
+            placeholder="Paste lecture notes, textbook paragraphs, or bullet points here..."
+          ></textarea>
+          <div class="input-meta-row">
+            <span id="inputRequirementHint" class="muted-text">Minimum 20 characters</span>
+            <span id="charCounter" class="muted-text">0 words &bull; 0 / 40,000 chars</span>
+          </div>
+        </div>
+
+        <!-- Inline Validation Banner -->
+        <div id="validationAlert" class="alert alert-error hidden" role="alert">
+          <div class="alert-title" id="validationTitle">Check your input</div>
+          <div class="alert-body" id="validationMessage"></div>
+        </div>
+
+        <div class="submit-row">
+          <button id="generateBtn" class="btn btn-primary btn-lg" type="button">
+            <span id="generateSpinner" class="spinner hidden" aria-hidden="true"></span>
+            <span id="generateBtnLabel">Summarize Notes</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Pane: Structured Output -->
+      <section class="card output-pane" aria-label="Generated Output">
+        <div class="output-header">
+          <div class="output-meta">
+            <h2 id="outputHeading" class="section-heading">Study Output</h2>
+            <div id="outputBadges" class="badge-row hidden">
+              <span id="outputModeBadge" class="badge"></span>
+              <span id="outputModelBadge" class="badge badge-subtle"></span>
+              <span id="outputUsageBadge" class="badge badge-subtle hidden"></span>
+            </div>
+          </div>
+          <div id="outputActions" class="output-actions hidden">
+            <button id="togglePromptBtn" class="btn btn-ghost btn-xs" type="button">Prompt Structure</button>
+            <button id="copyOutputBtn" class="btn btn-secondary btn-xs" type="button">Copy</button>
+            <button id="downloadOutputBtn" class="btn btn-secondary btn-xs" type="button">Export .md</button>
+          </div>
+        </div>
+
+        <!-- Prompt Inspection Drawer -->
+        <div id="promptPreviewBox" class="prompt-preview hidden">
+          <div class="prompt-preview-header">
+            <strong>Structured Prompt Sent to Model</strong>
+            <span class="muted-text">Role + Task + Delimited Input + Output Contract</span>
+          </div>
+          <div class="prompt-block">
+            <div class="prompt-block-label">System Instruction</div>
+            <pre id="promptSystemPre"></pre>
+          </div>
+          <div class="prompt-block">
+            <div class="prompt-block-label">User Prompt</div>
+            <pre id="promptUserPre"></pre>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="outputEmptyState" class="empty-state">
+          <div class="empty-icon" aria-hidden="true">&#10022;</div>
+          <h3>Ready to study smarter</h3>
+          <p>
+            Unlike a generic open chatbot, StudyForge AI applies structured academic prompts tailored to your exact study task.
+          </p>
+          <ol class="workflow-steps">
+            <li><strong>Add your API key</strong> above and pick a model (defaults to <code>gemini-4-hydrogen</code>).</li>
+            <li><strong>Select a utility mode</strong> on the left or click <em>Load Sample</em> to try an example.</li>
+            <li><strong>Review structured output</strong>, test yourself with interactive quiz cards, or export Markdown.</li>
+          </ol>
+        </div>
+
+        <!-- Loading Skeleton -->
+        <div id="outputLoadingState" class="loading-state hidden" aria-live="polite">
+          <div class="loading-bar"></div>
+          <div class="skeleton-line w-85"></div>
+          <div class="skeleton-line w-95"></div>
+          <div class="skeleton-line w-70"></div>
+          <div class="skeleton-line w-90"></div>
+          <p class="muted-text">Generating structured study output...</p>
+        </div>
+
+        <!-- API Error State -->
+        <div id="outputErrorState" class="alert alert-error output-error hidden" role="alert">
+          <div class="alert-title">
+            <span id="apiErrorCode">API Error</span>
+          </div>
+          <p id="apiErrorMessage" class="alert-body"></p>
+          <p id="apiErrorHint" class="alert-hint"></p>
+          <div class="error-actions">
+            <button id="retryBtn" class="btn btn-secondary btn-sm" type="button">Retry Request</button>
+          </div>
+        </div>
+
+        <!-- Quiz Interactive View -->
+        <div id="quizContainer" class="quiz-container hidden"></div>
+
+        <!-- Markdown Output View -->
+        <article id="markdownOutput" class="markdown-body hidden"></article>
+      </section>
+    </main>
+
+    <!-- Slide-over History Drawer -->
+    <aside id="historyDrawer" class="history-drawer hidden" aria-label="Recent Study History">
+      <div class="history-header">
+        <h3>Session History</h3>
+        <div class="history-header-actions">
+          <button id="clearHistoryBtn" class="btn btn-ghost btn-xs" type="button">Clear All</button>
+          <button id="closeHistoryBtn" class="btn btn-secondary btn-xs" type="button">Close</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list">
+        <p class="muted-text">No generations yet in this session.</p>
+      </div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
